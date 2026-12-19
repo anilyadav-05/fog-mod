@@ -82,6 +82,10 @@ def lambda_handler(event, context):
         )
         run_checker()
         return respond(200, {"ok": True})
+    
+    if method == "POST" and path == "/delete":
+        TRIPS.delete_item(Key={"trip_id": str(body.get("trip_id", ""))})
+        return respond(200, {"ok": True})
 
     if method == "POST" and path == "/check":
         run_checker()
@@ -136,6 +140,8 @@ async function api(path,method,data){
   return r.json();
 }
 async function load(){
+  const keep={};
+  document.querySelectorAll("[id^=d-]").forEach(i=>{if(i.value!==i.defaultValue)keep[i.id]=i.value;});
   const trips=await api("/trips","GET");
   document.getElementById("list").innerHTML=trips.map(t=>{
     const lv=t.last_level||"none";
@@ -147,8 +153,15 @@ async function load(){
     <div class="small">Time left after delay: ${left} | Last checked: ${checked}</div>
     <label>Simulated delay of train ${t.t1_train} (minutes)</label>
     <div class="row"><input type="number" id="d-${t.trip_id}" value="${t.sim_delay_min}">
-    <button onclick="setDelay('${t.trip_id}')">Apply and check now</button></div></div>`;
+    <button onclick="setDelay('${t.trip_id}')">Apply and check now</button>
+    <button style="background:#777" onclick="removeTrip('${t.trip_id}')">Remove</button></div></div>`;
   }).join("")||"<p>No trips yet.</p>";
+  Object.keys(keep).forEach(id=>{const el=document.getElementById(id);if(el)el.value=keep[id];});
+}
+async function removeTrip(id){
+  if(!confirm("Remove this trip?"))return;
+  await api("/delete","POST",{trip_id:id});
+  load();
 }
 async function setDelay(id){
   const v=document.getElementById("d-"+id).value;
@@ -161,8 +174,7 @@ document.getElementById("f").onsubmit=async e=>{
   const res=await api("/trips","POST",d);
   if(res.error){alert(res.error);return;}
   e.target.reset();
-  await api("/check","POST");
-  load();
+  alert("Trip saved. It's now being watched and appears under Your trips.");
 };
 load();
 setInterval(load,30000);
